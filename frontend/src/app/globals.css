@@ -286,6 +286,8 @@ body:has(.freshnessPinned) .pageWrap { padding-bottom: 130px; }
 .upiHintBox { margin-bottom: 12px; padding: 18px; text-align: center; border-radius: var(--radius-sm); background: var(--charcoal); color: var(--cream); }
 .upiHintTitle { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--amber); }
 .upiAmount { font-size: 32px; font-weight: 850; }
+.payTimer { margin: 6px 0 2px; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--amber, #ffb85c); }
+.payTimer.isUrgent { color: #ff8a65; }
 .upiHintList { font-size: 13px; }
 
 .receiptBrand { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 22px; font-weight: 850; }

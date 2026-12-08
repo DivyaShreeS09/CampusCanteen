@@ -12,7 +12,8 @@ export default defineConfig({
   retries: 0,
   timeout: 120000,
   expect: { timeout: 20000 },
-  reporter: [["list"]],
+  // On GitHub, name each failing test in the run's public annotations.
+  reporter: process.env.CI ? [["list"], ["github"]] : [["list"]],
   use: { baseURL: APP, trace: "retain-on-failure" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },

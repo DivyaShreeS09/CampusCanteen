@@ -164,7 +164,7 @@ test("closed browser and lost webhook are recovered by reconciliation before exp
     assert.equal((await w.stored(second.id)).status, "ACCEPTED", "never expire blindly while the gateway is unreachable");
     mock().down = false;
     // The payment was made inside the window even though we learn of it afterwards.
-    await Order.updateOne({ _id: second.id }, { paymentExpiresAt: new Date(Date.parse("2030-01-07T05:50:00Z")) });
+    await Order.updateOne({ _id: second.id }, { paymentExpiresAt: new Date(Date.parse("2030-01-07T05:35:00Z") + config.payments.windowMinutes * 60000) });
     await jobs.sweep();
     assert.equal((await w.stored(second.id)).status, "PAYMENT_VERIFIED");
 });
@@ -408,4 +408,26 @@ test("a full batch of abandoned orders does not stop later ones being rechecked"
     await jobs.sweep();
     await jobs.sweep();
     assert.equal((await w.stored(late.id)).status, "REFUND_PENDING");
+});
+
+test("the payment window is five minutes from acceptance and the server enforces it", async () => {
+    const w = await h.world();
+    const { id, session } = await w.awaitingPayment();
+    const deadline = (await w.stored(id)).paymentExpiresAt.getTime();
+    assert.equal(config.payments.windowMinutes, 5);
+    assert.equal(new Date(session.expiresAt).getTime(), deadline);
+    h.setTime("2030-01-07", 665 + 4);
+    assert.equal((await w.student.post(`/api/pay/orders/${id}/start`)).status, 200);
+    h.setTime("2030-01-07", 665 + 6);
+    assert.equal((await w.student.post(`/api/pay/orders/${id}/start`)).body.code, "PAYMENT_EXPIRED");
+});
+
+test("money paid just before the deadline counts even if it is reported afterwards", async () => {
+    const w = await h.world();
+    const { id, session } = await w.awaitingPayment();
+    const { payment } = w.pay(session.razorpayOrderId);
+    const deadline = (await w.stored(id)).paymentExpiresAt.getTime();
+    h.setTime("2030-01-07", 665 + 6);
+    await webhook("payment.captured", { ...payment, created_at: Math.floor(deadline / 1000) - 5 });
+    assert.equal((await w.stored(id)).status, "PAYMENT_VERIFIED");
 });

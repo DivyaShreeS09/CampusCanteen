@@ -10,6 +10,10 @@ export class ApiError extends Error {
   }
 }
 
+// Countdowns follow the server's clock, not the device's, which may be wrong.
+let clockOffset = 0;
+export const serverNow = () => Date.now() + clockOffset;
+
 let csrfToken = null;
 let onUnauthenticated = () => {};
 export const setCsrfToken = (token) => { csrfToken = token || null; };
@@ -44,6 +48,10 @@ async function send(path, { method, body, headers, signal, timeout, key, fresh }
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    const sentAt = Date.parse(res.headers.get("date"));
+    // The header drops the fraction of a second. Assume the latest it can mean, so a
+    // countdown never promises more time than the server will give.
+    if (sentAt) clockOffset = sentAt + 999 - Date.now();
     if (known && res.status === 304) return known.data;
     const data = res.status === 204 ? null : await res.json().catch(() => null);
     if (!res.ok) {

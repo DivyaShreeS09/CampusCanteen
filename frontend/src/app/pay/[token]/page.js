@@ -1,13 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import Layout from "@/components/layout";
 import Badge from "@/components/badge";
 import Freshness from "@/components/freshness";
 import { Notice, PageHead, Skeletons } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, serverNow } from "@/lib/api";
+import { minutesSeconds, secondsLeft } from "@/lib/countdown";
 import { usePoll } from "@/lib/poll";
 import { useLive } from "@/lib/live";
 import { useRequireRole } from "@/lib/session";
@@ -42,6 +43,17 @@ function loadRazorpayScript() {
   });
 }
 
+/** Seconds left to pay, ticking; null when there is no deadline. */
+function useSecondsLeft(deadline) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!deadline) return undefined;
+    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [deadline]);
+  return deadline ? secondsLeft(deadline, serverNow()) : null;
+}
+
 export default function PaymentPage() {
   const { token } = useParams();
   const user = useRequireRole("student");
@@ -49,6 +61,7 @@ export default function PaymentPage() {
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState("");
   const [info, setInfo] = useState("");
+  const [simulated, setSimulated] = useState(false);
   const orderId = useRef(null);
   const checked = useRef(false);
 
@@ -66,6 +79,25 @@ export default function PaymentPage() {
   }, !waiting ? 0 : live ? 60000 : 8000, user ? token : null);
   const connected = useLive(Boolean(user) && waiting, poll.notify);
   if (connected !== live) setLive(connected);
+
+  const left = useSecondsLeft(order?.status === "ACCEPTED" ? order.paymentExpiresAt : null);
+  const closed = left === 0;
+
+  // Asks the gateway what happened, for a payment this page was not told about.
+  async function check() {
+    try {
+      setOrder((await api(`/api/pay/orders/${orderId.current}/check`, { method: "POST" })).order);
+    } catch {
+      poll.refresh();
+    }
+  }
+
+  // At the deadline, look once more before showing the order as unpaid.
+  const askGateway = useRef(check);
+  useEffect(() => { askGateway.current = check; });
+  useEffect(() => {
+    if (closed) askGateway.current();
+  }, [closed]);
 
   async function confirm(razorpayPaymentId, razorpaySignature) {
     setInfo("Confirming your payment…");
@@ -89,9 +121,15 @@ export default function PaymentPage() {
     setInfo("");
     try {
       const session = await api(`/api/pay/orders/${orderId.current}/start`, { method: "POST" });
+      const remaining = secondsLeft(session.expiresAt, serverNow());
+      if (!remaining) {
+        setPaying(false);
+        return poll.refresh();
+      }
 
       // Development and test environments only; the route does not exist otherwise.
       if (session.keyId === "mock") {
+        setSimulated(true);
         const mock = await api(`/api/pay/orders/${orderId.current}/mock-pay`, { method: "POST", body: {} });
         return confirm(mock.razorpayPaymentId, mock.razorpaySignature);
       }
@@ -108,7 +146,8 @@ export default function PaymentPage() {
         theme: { color: BRAND.color },
         method: { upi: true, card: true, netbanking: true, wallet: true },
         handler: (r) => confirm(r.razorpay_payment_id, r.razorpay_signature),
-        modal: { ondismiss: () => { setPaying(false); poll.refresh(); } },
+        timeout: remaining, // Checkout closes with the order's own payment window
+        modal: { ondismiss: () => { setPaying(false); check(); } },
       });
       checkout.on("payment.failed", () => {
         setPayError("Payment failed or was declined. You can try again.");
@@ -139,8 +178,10 @@ export default function PaymentPage() {
     );
   }
 
-  const [heading, sub] = HEADING[order.status] || HEADING.ACCEPTED;
-  const payable = order.status === "ACCEPTED";
+  const payable = order.status === "ACCEPTED" && !closed;
+  const [heading, sub] = order.status === "ACCEPTED" && closed
+    ? ["Payment Window Closed", "If you have already paid, this page will update. Otherwise place a new order."]
+    : HEADING[order.status] || HEADING.ACCEPTED;
   const paid = order.paymentStatus === "PAID";
 
   return (
@@ -177,10 +218,14 @@ export default function PaymentPage() {
             <div className="upiHintBox">
               <div className="upiHintTitle">Amount to pay</div>
               <div className="upiAmount">{rupees(order.totalPaise)}</div>
+              {left !== null && (
+                <div className={`payTimer ${left <= 60 ? "isUrgent" : ""}`} role="timer" aria-label="Time left to pay">{minutesSeconds(left)}</div>
+              )}
               <div className="upiHintList">Pay before {istDateTime(order.paymentExpiresAt)}</div>
             </div>
           )}
 
+          {simulated && <Notice tone="info">Development mode: this payment is simulated. Razorpay was not contacted.</Notice>}
           <Notice tone="info">{info}</Notice>
           <Notice>{payError}</Notice>
 
@@ -191,6 +236,7 @@ export default function PaymentPage() {
               </button>
             )}
             {paid && <Link href={`/orders/${order._id}/receipt`} className="btn">View receipt</Link>}
+            {(order.status === "EXPIRED" || (order.status === "ACCEPTED" && closed)) && <Link href="/menu" className="btn btn-primary">Order again</Link>}
             <Link href="/orders" className="btn">Back to Orders</Link>
           </div>
 

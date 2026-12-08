@@ -105,3 +105,51 @@ test("a dropped connection while ordering does not create a duplicate", async ({
   await student.waitForURL("**/orders?placed=1");
   await expect(student.locator("article")).toHaveCount(1);
 });
+
+// Razorpay itself is not contacted: a stand-in script records what the page hands to
+// Checkout. This checks the wiring and the countdown, not a Razorpay payment.
+test("the countdown follows the server's clock and Checkout receives its order, amount and deadline", async ({ browser }, testInfo) => {
+  const student = await newPage(browser, testInfo);
+  const staff = await newPage(browser, testInfo);
+  const { staff: staffLogin } = await control("/fixtures");
+
+  await register(student);
+  const code = await placeOrder(student, "Tea");
+  await signInStaff(staff, staffLogin);
+  await staff.waitForURL("**/staff/orders");
+  await staff.getByTestId(`order-${code}`).click();
+  await staff.getByRole("button", { name: "✓ Accept Order" }).click();
+  await expect(staff.getByText("Order accepted. The customer can now pay.")).toBeVisible();
+
+  await student.addInitScript(() => {
+    const real = Date.now;
+    Date.now = () => real() + 3600000; // a device clock one hour fast
+  });
+  await student.route("**/api/pay/orders/*/start", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), keyId: "stand-in-key" } });
+  });
+  await student.route("https://checkout.razorpay.com/v1/checkout.js", (route) => route.fulfill({
+    contentType: "text/javascript",
+    body: "window.Razorpay = function (options) { window.checkoutOptions = options; this.on = () => {}; this.open = () => {}; };",
+  }));
+  await student.goto("/orders");
+  await student.getByTestId(`order-${code}`).getByRole("link", { name: "Pay Now →" }).click();
+  await expect(student.getByRole("timer")).toHaveText(/^(5:00|4:[0-5][0-9])$/);
+
+  await student.getByRole("button", { name: /^Pay ₹/ }).click();
+  await student.waitForFunction(() => window.checkoutOptions);
+  const options = await student.evaluate(() => {
+    const { key, order_id, amount, currency, timeout } = window.checkoutOptions;
+    return { key, order_id, amount, currency, timeout };
+  });
+  expect(options).toMatchObject({ key: "stand-in-key", amount: 1200, currency: "INR" });
+  expect(options.order_id).toMatch(/^order_/);
+  expect(options.timeout).toBeGreaterThan(200);
+  expect(options.timeout).toBeLessThanOrEqual(300);
+
+  // Closing Checkout without paying leaves the order unpaid and payable.
+  await student.evaluate(() => window.checkoutOptions.modal.ondismiss());
+  await expect(student.getByRole("button", { name: /^Pay ₹/ })).toBeEnabled();
+  await expect(student.getByRole("heading", { name: "Complete Payment" }).first()).toBeVisible();
+});

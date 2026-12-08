@@ -36,7 +36,7 @@ const config = {
         keyId: process.env.RAZORPAY_KEY_ID,
         keySecret: process.env.RAZORPAY_KEY_SECRET,
         webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
-        windowMinutes: int("PAYMENT_WINDOW_MINUTES", 15),
+        windowMinutes: int("PAYMENT_WINDOW_MINUTES", 5),
         timeoutMs: int("PAYMENT_TIMEOUT_MS", 10000),
     },
     limits: {

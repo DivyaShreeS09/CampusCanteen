@@ -7,7 +7,8 @@ import { rupees, istDateTime, mergeOrders, pickupLabel } from "../src/lib/format
 import { nextDelay, isTransient } from "../src/lib/poll.js";
 import { matches, toQuery, istDate, EMPTY_FILTERS } from "../src/lib/staffFilters.js";
 import { fromIstInput } from "../src/lib/istInput.js";
-import { api, ApiError, setCsrfToken, clearCache } from "../src/lib/api.js";
+import { minutesSeconds, secondsLeft } from "../src/lib/countdown.js";
+import { api, ApiError, serverNow, setCsrfToken, clearCache } from "../src/lib/api.js";
 import { connectLive, reconnectDelay } from "../src/lib/live.js";
 import { freshness, LIVE_GRACE_MS } from "../src/lib/freshness.js";
 import { dietOf, filterMenu, filtersFromQuery, groupsIn, highlights } from "../src/lib/menu.js";
@@ -316,5 +317,29 @@ test("customers read counter names, not internal codes", () => {
 test("demo data, starter files and institution artwork are not part of the app", () => {
   for (const path of ["src/mock", "public/next.svg", "public/vercel.svg", "src/lib/auth.js"]) {
     assert.ok(!existsSync(new URL(`../${path}`, import.meta.url)), path);
+  }
+});
+
+test("the payment countdown never goes below zero or past the deadline", () => {
+  const now = Date.parse("2030-01-07T05:35:00Z");
+  assert.equal(secondsLeft("2030-01-07T05:40:00Z", now), 300);
+  assert.equal(secondsLeft("2030-01-07T05:34:00Z", now), 0);
+  assert.equal(secondsLeft(undefined, now), 0);
+  assert.equal(minutesSeconds(300), "5:00");
+  assert.equal(minutesSeconds(9), "0:09");
+});
+
+test("countdowns use the server's clock when the device's is wrong", async () => {
+  const original = globalThis.fetch;
+  const behind = Date.now() - 3600000;
+  globalThis.fetch = async () => new Response("{}", { status: 200, headers: { date: new Date(behind).toUTCString() } });
+  try {
+    await api("/api/clock", { method: "POST" });
+    assert.ok(Math.abs(serverNow() - behind) < 3000);
+    globalThis.fetch = async () => new Response("{}", { status: 200, headers: { date: new Date().toUTCString() } });
+    await api("/api/clock", { method: "POST" });
+    assert.ok(Math.abs(serverNow() - Date.now()) < 2000);
+  } finally {
+    globalThis.fetch = original;
   }
 });

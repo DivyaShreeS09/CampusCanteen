@@ -4,8 +4,8 @@
 
 <p align="center"><strong>A smarter way to order, prepare and collect food.</strong></p>
 
-> **Live demo:** not published yet. This is a demonstration release, tested with a simulated payment
-> gateway. See [before commercial use](#before-commercial-use).
+> **Live demo:** not published yet. This is a demonstration release. Payment has been checked with
+> Razorpay in Test Mode on a local installation. See [before commercial use](#before-commercial-use).
 
 CampusCanteen is a food ordering and pickup platform designed to cut queues, waiting and crowding at
 busy food counters. Customers order ahead, staff accept, customers pay online and collect when the
@@ -32,7 +32,7 @@ currently serves one business with one or two food counters.
 - Food counter selection, with a separate cart for each.
 - Menu search, automatic menu sections and a Veg only filter.
 - Current availability, stock and ordering hours.
-- Pickup time selection, and payment only after staff accept.
+- Pickup time selection, and payment only after staff accept, within a five-minute window with a countdown.
 - Order status that updates by itself, with a warning when the screen may be out of date.
 - Receipts, order history, cancellation before payment and account management.
 
@@ -74,14 +74,21 @@ sales figures or preparation promises.
 
 ## Screenshots
 
-Taken from this release running locally with fictional accounts and a simulated gateway. Menu
-photographs are not distributed with the repository, so items show a placeholder.
+Taken from this release running locally with fictional accounts. The two payment screens use
+Razorpay Test Mode; the others use a simulated gateway. Menu photographs are not distributed with
+the repository, so items show a placeholder.
 
 ### Customer
 
 | Menu | Checkout |
 |---|---|
 | ![Menu](docs/screenshots/menu.jpg) | ![Checkout](docs/screenshots/checkout.jpg) |
+
+### Payment
+
+| Customer: time left to pay | Staff: payment verified |
+|---|---|
+| ![Payment page with countdown](docs/screenshots/payment.jpg) | ![Staff view of a paid order](docs/screenshots/staff-paid.jpg) |
 
 ### Staff
 
@@ -107,7 +114,8 @@ photographs are not distributed with the repository, so items show a placeholder
 
 1. **Order.** The customer picks a counter, items and a pickup time. The server calculates the total.
 2. **Acceptance.** Staff accept or reject the order.
-3. **Payment.** The customer pays within the payment window (15 minutes by default).
+3. **Payment.** The customer pays within five minutes. The countdown follows the server's clock and
+   Razorpay Checkout closes at the deadline.
 4. **Preparation.** Staff update the order's progress.
 5. **Ready.** The customer's order screen shows that the food is ready, with a pickup PIN.
 6. **Collection.** Staff verify the PIN, the customer confirms, and the order is complete.
@@ -245,10 +253,25 @@ and `SCAS` are what the database stores). All are read when the frontend is buil
 
 ## Payments
 
-- Payment is available only after staff accept the order.
+- Payment is available only after staff accept the order, for five minutes
+  (`PAYMENT_WINDOW_MINUTES`). The server refuses to start a payment after that.
+- Payment methods, including UPI, are offered by Razorpay Checkout according to the merchant account.
+- Money paid in time but reported late is accepted; money paid after the window is marked for refund.
 - The browser sends item IDs and quantities; prices are computed on the server.
 - Checkout signatures and webhooks are verified, and the captured amount must match the order.
 - The simulated gateway is refused in production.
+
+Checked against Razorpay in **Test Mode** on a local installation with a temporary database:
+
+| Case | Result |
+|---|---|
+| Razorpay Checkout opens with the order amount and the time left | Worked; UPI (including QR), cards, netbanking, wallet and pay later were listed |
+| Successful netbanking payment | Verified by the server; customer and staff screens updated by themselves |
+| Declined netbanking payment | Reported to the customer; the order stayed payable |
+| UPI or QR payment, cards, wallets | Not tried; Razorpay states that QR payment needs Live Mode |
+| Webhooks | Not tried against Razorpay; they need a public address |
+| Expiry and recovery after closing the browser | Tested with the simulated gateway only |
+
 - Use Razorpay **Test Mode** and an isolated database for demonstrations. Make no real transactions
   while testing.
 
@@ -274,9 +297,9 @@ Results for this release on Node 22.23.5, Windows 11, December 2026:
 
 | Check | Result |
 |---|---|
-| Backend tests | 150 of 150 passed |
-| Frontend unit tests | 23 of 23 passed |
-| Browser tests, desktop and mobile | 58 passed, 2 skipped |
+| Backend tests | 152 of 152 passed |
+| Frontend unit tests | 25 of 25 passed |
+| Browser tests, desktop and mobile | 60 passed, 2 skipped |
 | Lint and production build | Clean |
 | `npm audit`, frontend and backend | No known vulnerabilities |
 
@@ -292,9 +315,9 @@ this repository. They passed on a copy that has them.
 | `npm run test:e2e` | `frontend/` | Browser workflows and accessibility, desktop and mobile (first run: `npx playwright install chromium`) |
 | `npm audit` | both | Known vulnerabilities in dependencies |
 
-Tests use an in-memory database, a simulated gateway and captured email. **Real Razorpay, email
-delivery and hosting are not covered**, and accessibility has not been checked by hand with a screen
-reader.
+The automated tests use an in-memory database, a simulated gateway and captured email, so **they do
+not cover Razorpay itself** (see [payments](#payments) for the manual check), email delivery or
+hosting. Accessibility has not been checked by hand with a screen reader.
 
 ## Performance
 
@@ -371,7 +394,7 @@ Free tiers are for demonstration, not production.
 - At most two food counters; their names can be changed.
 - No push or email notification when food is ready; the customer sees it on the order screen.
 - Section suggestions rely on words in names, mainly South Indian and common cafeteria food.
-- Recovery when neither the browser nor a webhook reports a payment has not been tested against
+- Webhooks, UPI/QR payment and recovery of an unreported payment have not been tested against
   Razorpay itself.
 - Rate limits, caches and the email queue are per server instance.
 - Next.js 16 treats React 18 as deprecated.
@@ -379,7 +402,8 @@ Free tiers are for demonstration, not production.
 
 ## Before commercial use
 
-- Rehearse payments end to end in Razorpay Test Mode, including a lost webhook.
+- Finish rehearsing payments in Razorpay Test Mode on the hosted address, including a delivered and
+  a lost webhook.
 - Set up email from a verified domain.
 - Load test on the chosen hosting and database.
 - Rehearse backup, restore and rollback.
@@ -397,7 +421,6 @@ multi-location management and better preparation-time estimates.
 
 **Divya Shree S**, Computer Science and Engineering (Artificial Intelligence and Machine Learning) ·
 [DivyaShreeS09](https://github.com/DivyaShreeS09)
-
 
 ---
 
