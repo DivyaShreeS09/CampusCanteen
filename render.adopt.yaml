@@ -1,0 +1,14 @@
+# Applies the build settings to the existing Render service named below. It lists no
+# environment variables, so the values already set on the service are left alone.
+# For a new installation use render.yaml instead.
+services:
+  - type: web
+    name: CampusCanteen
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
