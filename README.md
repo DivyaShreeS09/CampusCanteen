@@ -398,26 +398,6 @@ multi-location management and better preparation-time estimates.
 **Divya Shree S**, Computer Science and Engineering (Artificial Intelligence and Machine Learning) ·
 [DivyaShreeS09](https://github.com/DivyaShreeS09)
 
-### Contributors
-
-CampusCanteen grew out of an earlier team project, whose history is not carried into this repository.
-Names are as they appear there.
-
-| Contributor | Contribution to the earlier project |
-|---|---|
-| muthulakshmanan-s | Backend implementation and project integration |
-| Suji2007hub | User model, authentication and role control |
-| sadhanap2006 | Menu and pickup-slot APIs |
-| Yadavee | Order model and APIs |
-| tripornapal57-prog | Orders and payment screens |
-| mdrfath7733-png | Menu images (not distributed here) |
-| Theedchana | Initial backend structure |
-
-## Licence and media
-
-No open-source licence has been granted; rights remain with the authors. The front page footage is
-AI-generated and illustrative, and keeps the generator's visible mark and content credentials.
-Third-party packages are used under their own licences.
 
 ---
 
