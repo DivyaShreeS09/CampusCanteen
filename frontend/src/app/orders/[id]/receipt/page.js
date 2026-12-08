@@ -46,7 +46,7 @@ export default function ReceiptPage() {
             <img src="/icon.png" alt="" width={52} height={52} />
             {BRAND.name}
           </div>
-          <div className="tableWrap">
+          <div className="tableWrap" tabIndex={0} role="region" aria-label="Receipt details">
             <table className="dataTable">
               <tbody>{rows.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>)}</tbody>
             </table>
