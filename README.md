@@ -4,9 +4,10 @@
 
 <p align="center"><strong>A smarter way to order, prepare and collect food.</strong></p>
 
-> **Website:** <https://campuscanteen-app.vercel.app>. The front page is online; sign-in, menu and
-> ordering are not yet connected to a hosted backend. This is a demonstration release. Payment has
-> been checked with Razorpay in Test Mode on a local installation. See
+> **Live demo:** <https://campuscanteen-app.vercel.app> (website on Vercel, API on Render's free
+> plan, which sleeps when idle, so the first visit can take about a minute). Public sign-up is closed
+> because email is not configured, so signing in needs a demonstration account. Payment has been
+> checked with Razorpay in Test Mode on a local installation, not yet on this hosted address. See
 > [before commercial use](#before-commercial-use).
 
 CampusCanteen is a food ordering and pickup platform designed to cut queues, waiting and crowding at
