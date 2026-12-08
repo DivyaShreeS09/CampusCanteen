@@ -1,0 +1,40 @@
+# Render Blueprint for the CampusCanteen API. See README.md, "Deployment".
+# No secret is stored in this file; Render asks for each "sync: false" value once.
+# The free plan is for demonstrations only: it sleeps when idle.
+services:
+  - type: web
+    name: campuscanteen-api
+    runtime: node
+    plan: free
+    region: singapore # put the database in the same region
+    branch: main
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: "off" # deploy only when you press the button
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false
+      - key: APP_ORIGINS # the website's exact https:// address
+        sync: false
+      - key: RAZORPAY_KEY_ID # test mode keys begin rzp_test_
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: RESEND_API_KEY # leave empty to keep public sign-up closed
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: STUDENT_EMAIL_DOMAINS # optional: limit sign-up to these domains
+        sync: false
+      - key: TRUST_PROXY_HOPS
+        value: "1" # verify with GET /api/admin/diagnostics
+      - key: UV_THREADPOOL_SIZE
+        value: "2" # for a plan with one core or less

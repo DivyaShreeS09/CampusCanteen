@@ -1,0 +1,29 @@
+{
+  "name": "frontend",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "next": "^16.5.0",
+    "react": "18.2.0",
+    "react-compiler-runtime": "1.0.0",
+    "react-dom": "18.2.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
+    "babel-plugin-react-compiler": "1.0.0",
+    "eslint": "^9",
+    "eslint-config-next": "^16.5.0"
+  }
+}

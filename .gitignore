@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Environment variables and local secrets (only *.example files are tracked)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Database backups contain personal data
+backups/
+
+# Build and test artifacts
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+load-results/
+*.log
+
+# Written by `next dev`
+frontend/AGENTS.md
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,152 @@
+/* The landing page: cinematic hero, ordering journey and menu preview. */
+.landingMain { padding-bottom: 56px; }
+
+/* ── Hero ────────────────────────────────────────────────────────────────── */
+.hero { position: relative; display: flex; height: clamp(620px, calc(100svh - 90px), max(620px, 56.25vw)); color: var(--cream); background: var(--charcoal); isolation: isolate; }
+.hero :focus-visible { outline-color: var(--amber); }
+.heroStage { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.heroLayer { position: absolute; inset: 0; opacity: 0; }
+.heroLayer.isPrevious { opacity: 1; z-index: 1; }
+.heroLayer.isActive { opacity: 1; z-index: 2; }
+/* The new scene fades in over the old one, so no black shows between them. */
+.hero.isChanging .heroLayer.isActive { animation: heroFade .7s ease both; }
+.heroLayer img, .heroLayer video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.heroLayer video { opacity: 0; transition: opacity .3s; }
+.heroLayer video.hasFrame { opacity: 1; }
+/* Framing per scene keeps the food, and the generator's mark at lower right, in view. */
+.heroLayer-biryani img, .heroLayer-biryani video { object-position: 100% 70%; }
+.heroLayer-wok img, .heroLayer-wok video { object-position: 100% 70%; filter: brightness(1.07); }
+.heroLayer-dosa img, .heroLayer-dosa video { object-position: 86% 70%; filter: brightness(.86) contrast(1.06) saturate(1.04); }
+.heroLayer.isDrifting.isActive img { animation: drift 7s ease-out both; transform-origin: 100% 100%; }
+.heroShade { position: absolute; inset: 0; z-index: 3;
+  background:
+    linear-gradient(90deg, rgba(16, 13, 11, .93) 0%, rgba(16, 13, 11, .74) 30%, rgba(16, 13, 11, .2) 52%, rgba(16, 13, 11, 0) 68%),
+    linear-gradient(0deg, rgba(16, 13, 11, .5) 0%, rgba(16, 13, 11, 0) 16%),
+    linear-gradient(180deg, rgba(16, 13, 11, .55) 0%, rgba(16, 13, 11, 0) 18%); }
+.hero[data-scene="dosa"] .heroShade { background:
+    linear-gradient(90deg, rgba(16, 13, 11, .95) 0%, rgba(16, 13, 11, .86) 34%, rgba(16, 13, 11, .42) 52%, rgba(16, 13, 11, 0) 70%),
+    linear-gradient(0deg, rgba(16, 13, 11, .5) 0%, rgba(16, 13, 11, 0) 16%),
+    linear-gradient(180deg, rgba(16, 13, 11, .55) 0%, rgba(16, 13, 11, 0) 18%); }
+
+.heroContent { display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 32px; width: 100%; max-width: 1360px; margin: 0 auto; padding: 98px 32px 124px; }
+.heroCopy { align-self: center; min-width: 0; }
+.heroCopy h1 { margin: 0 0 18px; font-size: clamp(38px, 5.7vw, 88px); font-weight: 850; letter-spacing: -.03em; line-height: 1.02; text-shadow: 0 4px 30px rgba(0, 0, 0, .55); }
+.heroLine { display: block; animation: reveal .85s var(--ease) both; }
+.heroAccent { position: relative; width: fit-content; max-width: 100%; padding-right: .1em; font-style: italic; color: #ff6a2b; animation-delay: .16s; }
+.heroAccent svg { position: absolute; left: 38%; bottom: -.14em; width: 62%; height: .2em; overflow: visible; }
+.heroAccent path { fill: none; stroke: var(--ember); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 320; stroke-dashoffset: 320; animation: draw .9s .9s var(--ease) forwards; }
+.heroCopy > p { max-width: 34ch; margin: 22px 0 26px; font-size: clamp(16px, 1.5vw, 21px); animation: rise .7s .35s var(--ease) both; }
+.heroCta { display: inline-flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 30px; border-radius: 999px; background: var(--ember-strong); color: #fff; font-size: 19px; font-weight: 800; box-shadow: 0 12px 34px rgba(244, 93, 34, .45); animation: rise .7s .48s var(--ease) both; transition: transform .2s var(--ease), box-shadow .2s, filter .2s; }
+.heroCta svg:last-child { transition: transform .2s var(--ease); }
+.heroCta:hover { filter: brightness(1.1); transform: translateY(-2px); box-shadow: 0 18px 40px rgba(244, 93, 34, .55); }
+.heroCta:hover svg:last-child { transform: translateX(5px); }
+.heroCta:active { transform: translateY(0) scale(.98); }
+.heroCopy > .heroClosed { max-width: 48ch; margin: 14px 0 0; font-size: 14px; font-weight: 650; color: var(--amber); animation: none; }
+
+.heroControls { position: absolute; left: max(32px, calc((100% - 1360px) / 2 + 32px)); bottom: 52px; display: flex; align-items: center; gap: 16px; }
+.heroToggle { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255, 184, 92, .6); background: rgba(16, 13, 11, .55); color: var(--cream); }
+.heroToggle:hover { background: rgba(16, 13, 11, .85); }
+.heroDots { display: flex; gap: 6px; }
+.heroDot { position: relative; display: flex; align-items: center; width: 46px; height: 32px; padding: 0; border: 0; background: transparent; }
+.heroDot::before { content: ""; position: absolute; left: 0; right: 0; height: 5px; border-radius: 5px; background: rgba(250, 243, 232, .32); }
+.heroDot span { position: relative; width: 100%; height: 5px; border-radius: 5px; background: var(--ember); transform: scaleX(0); transform-origin: left; }
+.heroDot[aria-current="true"] span { transform: scaleX(var(--progress, 1)); }
+.heroCaption { margin: 0; padding-left: 16px; border-left: 1px solid rgba(250, 243, 232, .3); font-size: 14px; text-shadow: 0 1px 8px rgba(0, 0, 0, .8); }
+
+/* ── Ordering status ─────────────────────────────────────────────────────── */
+.statusPanel { align-self: start; padding: 18px 18px 14px; border-radius: var(--radius); border: 1px solid rgba(255, 184, 92, .45); background: rgba(22, 15, 10, .8); backdrop-filter: blur(10px); box-shadow: 0 18px 50px rgba(0, 0, 0, .45); animation: rise .7s .3s var(--ease) both; }
+.statusPanel.open { --tone: #6ee795; }
+.statusPanel.paused { --tone: var(--amber); }
+.statusPanel.closed { --tone: #ff9b8f; }
+.statusPanel.unknown { --tone: #cfc4ba; }
+.statusTitle { display: flex; align-items: center; margin: 0 0 6px; padding-bottom: 12px; border-bottom: 1px solid rgba(250, 243, 232, .14); font-size: 19px; font-weight: 800; color: var(--tone); }
+.statusTitle .statusDot { flex: none; width: 12px; height: 12px; }
+.statusPanel.open .statusDot { animation: breathe 2.4s ease-in-out infinite; }
+.statusRow { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; font-size: 14px; }
+.statusRow > svg { flex: none; margin-top: 2px; color: var(--ember); }
+.statusRow + .statusRow { border-top: 1px solid rgba(250, 243, 232, .12); }
+.statusLabel { font-size: 12px; color: #d9ccbf; }
+.statusValue { font-weight: 700; }
+.statusCounter { align-items: center; }
+.statusCounter select { flex: 1; min-width: 0; min-height: 34px; padding: 0 6px; border-radius: 8px; border: 1px solid rgba(250, 243, 232, .2); background: #241a13; color: var(--cream); font-weight: 700; }
+.statusNote { margin: 4px 0 4px; padding-top: 8px; border-top: 1px solid rgba(250, 243, 232, .12); font-size: 13px; color: #eadfd3; }
+
+/* ── How it works ────────────────────────────────────────────────────────── */
+.journey { position: relative; z-index: 5; display: flex; align-items: center; gap: 24px; overflow: hidden; max-width: 1310px; margin: -26px auto 0; padding: 16px 30px; border-radius: 999px; border: 1px solid rgba(255, 184, 92, .45); background: linear-gradient(100deg, #2a1507, #4a2209 50%, #2a1507); color: var(--cream); box-shadow: 0 16px 36px rgba(60, 25, 0, .3); }
+/* A light that travels along the strip, in step with the icons. */
+.journey::after { content: ""; position: absolute; left: 0; bottom: 0; width: 18%; height: 2px; background: linear-gradient(90deg, transparent, var(--amber), transparent); animation: travel 10s linear infinite; }
+.journey h2 { flex: none; margin: 0; font-size: 19px; }
+.journey ol { display: grid; flex: 1; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.journey li { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.journey li:not(:last-child)::after { content: ""; flex: none; width: 8px; height: 8px; margin-left: auto; border-top: 2px solid var(--ember); border-right: 2px solid var(--ember); transform: rotate(45deg); }
+.journeyIcon { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--cream); color: var(--ember-ink); animation: illuminate 10s calc(var(--step) * 2s) infinite; transition: transform .2s var(--ease); }
+.journey li:hover .journeyIcon { transform: translateY(-3px) scale(1.06); }
+.journeyText { display: grid; min-width: 0; font-size: 12px; line-height: 1.3; }
+.journeyText strong { font-size: 14px; }
+.journeyText span { color: #ecdccb; }
+
+/* ── Menu preview ────────────────────────────────────────────────────────── */
+.landingMenu { max-width: 1310px; margin: 0 auto; padding: 24px 24px 0; }
+.landingToolbar { display: flex; gap: 22px; margin-bottom: 14px; }
+.landingToolbar form { flex: 1; min-width: 0; }
+.counterSelect { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 16px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 14px; font-weight: 700; }
+.counterSelect > svg { color: var(--ember-ink); flex: none; }
+.counterSelectLabel { white-space: nowrap; color: var(--muted); font-weight: 600; font-size: 13px; }
+.counterSelect select { min-width: 0; border: 0; background: transparent; font-weight: 750; }
+.exploreHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; margin: 22px 0 16px; }
+.exploreHead h2 { position: relative; margin: 0; padding-bottom: 10px; font-size: clamp(24px, 2.8vw, 32px); font-weight: 850; letter-spacing: -.015em; }
+.exploreHead h2::after { content: ""; position: absolute; left: 0; bottom: 0; width: 86px; height: 4px; border-radius: 4px; background: var(--ember); }
+.exploreHead a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px; font-weight: 750; color: var(--ember-ink); }
+.exploreHead a svg { transition: transform .2s var(--ease); }
+.exploreHead a:hover svg { transform: translateX(4px); }
+
+/* Sections arrive as they are scrolled to, where the browser supports it. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .landingMenu .foodCard { animation: arrive linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+  }
+}
+
+@keyframes heroFade { from { opacity: 0; } }
+@keyframes drift { from { transform: scale(1.07); } to { transform: scale(1); } }
+@keyframes reveal { from { opacity: 0; transform: translateY(32px); clip-path: inset(0 0 100% 0); } to { clip-path: inset(-20% -10% -30% 0); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes breathe { 50% { box-shadow: 0 0 0 7px rgba(110, 231, 149, .18); } }
+@keyframes travel { from { transform: translateX(-100%); } to { transform: translateX(560%); } }
+@keyframes illuminate { 0%, 22%, 100% { box-shadow: 0 0 0 0 rgba(255, 184, 92, 0); } 8% { box-shadow: 0 0 0 6px rgba(255, 184, 92, .45), 0 0 26px rgba(255, 150, 50, .9); } }
+@keyframes arrive { from { translate: 0 22px; } }
+
+@media (max-width: 1340px) {
+  .journey { margin-left: 16px; margin-right: 16px; }
+}
+@media (max-width: 1180px) {
+  .journey { flex-direction: column; gap: 12px; border-radius: 24px; padding: 16px 18px 18px; }
+  .journey ol { width: 100%; }
+  .journey li { flex-direction: column; text-align: center; gap: 8px; }
+  .journey li:not(:last-child)::after { position: absolute; top: 19px; right: -11px; }
+}
+@media (max-width: 980px) {
+  .hero { height: auto; flex-direction: column; }
+  /* The picture sits above the words, so neither covers the other. */
+  .heroStage { position: relative; inset: auto; z-index: 0; width: 100%; aspect-ratio: 16 / 10; max-height: 62vh; }
+  .heroShade, .hero[data-scene="dosa"] .heroShade { background: linear-gradient(0deg, rgba(16, 13, 11, .75) 0%, rgba(16, 13, 11, 0) 22%); }
+  .heroLayer-biryani img, .heroLayer-biryani video, .heroLayer-wok img, .heroLayer-wok video { object-position: 100% 70%; }
+  .heroLayer-dosa img, .heroLayer-dosa video { object-position: 90% 70%; }
+  .heroControls { position: static; justify-content: flex-start; flex-wrap: wrap; gap: 12px; order: 1; padding: 10px 20px 0; }
+  .heroContent { order: 2; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 18px 20px 54px; }
+  .statusPanel { width: 100%; max-width: 460px; }
+  .landingToolbar { flex-direction: column; gap: 12px; }
+}
+@media (max-width: 640px) {
+  .heroCopy h1 { font-size: clamp(36px, 11.4vw, 56px); }
+  .heroCta { width: 100%; justify-content: center; }
+  .heroCaption { padding-left: 10px; font-size: 12px; }
+  .heroDot { width: 34px; }
+  .journey { margin-left: 12px; margin-right: 12px; }
+  .journey ol { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .journey li { flex-direction: row; text-align: left; gap: 12px; }
+  .journey li:not(:last-child)::after { top: auto; bottom: -9px; right: auto; left: 18px; width: 7px; height: 7px; transform: rotate(135deg); }
+  .journeyIcon { width: 40px; height: 40px; }
+  .landingMenu { padding: 20px 14px 0; }
+  .counterSelect { justify-content: space-between; }
+}
