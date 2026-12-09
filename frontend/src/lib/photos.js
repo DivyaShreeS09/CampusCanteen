@@ -1,12 +1,11 @@
 // The menu photographs, matched by dish name. A photograph chosen in the menu manager always
 // wins; these only fill the gap where an item has none (the demonstration database stores none).
-// Parotta is left out on purpose: its picture carries another site's watermark, so it shows the
-// plain placeholder until an image that may be used is supplied.
 const FILE = {
   "veg fried rice": "Veg fried rice",
   "plain dosa": "Plain dosa",
   "podi dosa": "podi dosa",
   "poori": "poori",
+  "parotta": "parotta",
   "chicken fried rice": "Chicken fried rice",
   "chicken biryani": "Chicken Biriyani",
   "chicken noodles": "Chicken noodles",

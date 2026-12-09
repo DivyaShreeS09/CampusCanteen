@@ -96,7 +96,6 @@ test("menu items show their photographs", async ({ page }) => {
   const dosa = page.getByRole("img", { name: "Plain Dosa" });
   await expect(dosa).toBeVisible();
   await expect.poll(() => dosa.evaluate((img) => img.complete && img.naturalWidth > 100)).toBe(true);
-  // Dishes added by staff during a run have no picture, and parotta shows the plain placeholder.
-  await expect(page.getByRole("img", { name: /^No photograph of (Plain Dosa|Chicken Biryani|Tea|Coffee|Lemon Juice)$/ })).toHaveCount(0);
-  await expect(page.getByRole("img", { name: "No photograph of Parotta" })).toBeVisible();
+  // Dishes added by staff during a run have no picture, so only the seeded dishes are checked.
+  await expect(page.getByRole("img", { name: /^No photograph of (Plain Dosa|Chicken Biryani|Tea|Coffee|Lemon Juice|Parotta)$/ })).toHaveCount(0);
 });

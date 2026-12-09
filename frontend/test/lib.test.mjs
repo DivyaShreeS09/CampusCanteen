@@ -345,8 +345,8 @@ test("countdowns use the server's clock when the device's is wrong", async () =>
   }
 });
 
-test("every demonstration dish except parotta maps to a photograph that exists", () => {
-  const dishes = ["Veg Fried Rice", "Plain Dosa", "Podi Dosa", "Poori", "Chicken Fried Rice", "Chicken Biryani", "Chicken Noodles",
+test("every demonstration dish maps to a photograph that exists", () => {
+  const dishes = ["Veg Fried Rice", "Plain Dosa", "Podi Dosa", "Poori", "Parotta", "Chicken Fried Rice", "Chicken Biryani", "Chicken Noodles",
     "Samosa", "Bhelpuri", "Pani Poori", "Masala Channa", "Dahi Puri", "Tea", "Coffee", "Lemon Juice", "Orange Juice", "Watermelon Juice", "Rose Milk"];
   for (const name of dishes) {
     const path = photoFor(name);
@@ -354,7 +354,6 @@ test("every demonstration dish except parotta maps to a photograph that exists",
     assert.ok(existsSync(new URL(`../public${path}`, import.meta.url)), path);
   }
   assert.equal(photoFor("  PLAIN dosa "), photoFor("Plain Dosa"));
-  assert.equal(photoFor("Parotta"), ""); // its picture carries another site's watermark
   assert.equal(photoFor("Something staff added"), "");
   assert.equal(photoFor(undefined), "");
   assert.equal(new Set(PHOTO_FILES).size, PHOTO_FILES.length, "no photograph is used for two dishes");

@@ -79,7 +79,7 @@ sales figures or preparation promises.
 
 Taken from this release running locally with fictional accounts and a simulated payment gateway, so
 the payment screens show the interface, not a real Razorpay transaction. The dish photographs are the
-project owner's; Parotta has no photograph yet and shows a neutral placeholder.
+project owner's.
 
 ### Customer
 
