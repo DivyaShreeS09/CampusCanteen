@@ -43,15 +43,20 @@ function loadRazorpayScript() {
   });
 }
 
-/** Seconds left to pay, ticking; null when there is no deadline. */
+/**
+ * Seconds left to pay, ticking; null when there is no deadline, and for the
+ * instant before the first reading. The time is held in state: reading the clock
+ * while rendering lets the compiler reuse the first answer, and the timer freezes.
+ */
 function useSecondsLeft(deadline) {
-  const [, tick] = useState(0);
+  const [now, setNow] = useState(null);
   useEffect(() => {
     if (!deadline) return undefined;
-    const timer = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(timer);
+    const first = setTimeout(() => setNow(serverNow()), 0);
+    const timer = setInterval(() => setNow(serverNow()), 1000);
+    return () => { clearTimeout(first); clearInterval(timer); };
   }, [deadline]);
-  return deadline ? secondsLeft(deadline, serverNow()) : null;
+  return deadline && now !== null ? secondsLeft(deadline, now) : null;
 }
 
 export default function PaymentPage() {

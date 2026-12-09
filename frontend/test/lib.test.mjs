@@ -11,6 +11,8 @@ import { minutesSeconds, secondsLeft } from "../src/lib/countdown.js";
 import { api, ApiError, serverNow, setCsrfToken, clearCache } from "../src/lib/api.js";
 import { connectLive, reconnectDelay } from "../src/lib/live.js";
 import { freshness, LIVE_GRACE_MS } from "../src/lib/freshness.js";
+import { photoFor } from "../src/lib/photos.js";
+import { PHOTO_CREDITS } from "../src/data/photoCredits.js";
 import { dietOf, filterMenu, filtersFromQuery, groupsIn, highlights } from "../src/lib/menu.js";
 import { clockLabel, describeOrdering, openingLabel } from "../src/lib/ordering.js";
 import { counterName, scopeName } from "../src/lib/brand.js";
@@ -341,5 +343,20 @@ test("countdowns use the server's clock when the device's is wrong", async () =>
     assert.ok(Math.abs(serverNow() - Date.now()) < 2000);
   } finally {
     globalThis.fetch = original;
+  }
+});
+
+test("every demonstration dish has a rights-cleared photograph, with its licence on record", () => {
+  const dishes = ["Veg Fried Rice", "Plain Dosa", "Podi Dosa", "Poori", "Parotta", "Chicken Fried Rice", "Chicken Biryani", "Chicken Noodles",
+    "Samosa", "Bhelpuri", "Pani Poori", "Masala Channa", "Dahi Puri", "Tea", "Coffee", "Lemon Juice", "Orange Juice", "Watermelon Juice", "Rose Milk"];
+  for (const name of dishes) assert.match(photoFor(name), /^\/food\/[a-z-]+\.jpg$/, name);
+  assert.equal(photoFor("  PLAIN dosa "), photoFor("Plain Dosa"));
+  assert.equal(photoFor("Something staff added"), "");
+  assert.equal(photoFor(undefined), "");
+  for (const p of PHOTO_CREDITS) {
+    assert.ok(existsSync(new URL(`../public/food/${p.file}`, import.meta.url)), p.file);
+    assert.match(p.license, /^(CC0|Public domain|CC BY(-SA)? [0-9.]+)$/, p.item);
+    assert.match(p.source, /^https:\/\/commons\.wikimedia\.org\//, p.item);
+    assert.ok(p.author, p.item);
   }
 });

@@ -44,6 +44,10 @@ h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; }
 .skipLink { position: absolute; left: -9999px; top: 8px; z-index: 200; background: #fff; color: var(--text); padding: 10px 14px; border-radius: 10px; font-weight: 700; }
 .skipLink:focus { left: 8px; }
 .pageWrap { max-width: 1280px; margin: 0 auto; padding: 28px 24px 56px; }
+.siteFoot { max-width: 1280px; margin: 0 auto; padding: 0 24px 28px; font-size: 13px; text-align: center; }
+.siteFoot a { display: inline-block; padding: 10px 8px; color: var(--ember-ink); text-decoration: underline; text-underline-offset: 3px; }
+.creditsTable th, .creditsTable td { white-space: normal; vertical-align: top; }
+.creditsNote { margin: 16px 2px 0; font-size: 14px; color: var(--muted); }
 
 /* ── Header ──────────────────────────────────────────────────────────────── */
 .siteHeader { position: sticky; top: 0; z-index: 40; background: var(--charcoal); color: var(--cream); border-bottom: 1px solid rgba(255, 184, 92, .16); transition: background-color .25s, border-color .25s; }

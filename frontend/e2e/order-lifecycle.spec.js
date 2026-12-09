@@ -136,6 +136,10 @@ test("the countdown follows the server's clock and Checkout receives its order, 
   await student.goto("/orders");
   await student.getByTestId(`order-${code}`).getByRole("link", { name: "Pay Now →" }).click();
   await expect(student.getByRole("timer")).toHaveText(/^(5:00|4:[0-5][0-9])$/);
+  // It has to count down, not only start at the right value.
+  const first = await student.getByRole("timer").innerText();
+  await expect.poll(() => student.getByRole("timer").innerText(), { timeout: 8000 }).not.toBe(first);
+  await expect(student.getByRole("timer")).toHaveText(/^(4:[0-5][0-9])$/);
 
   await student.getByRole("button", { name: /^Pay ₹/ }).click();
   await student.waitForFunction(() => window.checkoutOptions);
@@ -152,4 +156,30 @@ test("the countdown follows the server's clock and Checkout receives its order, 
   await student.evaluate(() => window.checkoutOptions.modal.ondismiss());
   await expect(student.getByRole("button", { name: /^Pay ₹/ })).toBeEnabled();
   await expect(student.getByRole("heading", { name: "Complete Payment" }).first()).toBeVisible();
+});
+
+test("when the five minutes run out, the page says so and stops offering payment", async ({ browser }, testInfo) => {
+  const student = await newPage(browser, testInfo);
+  const staff = await newPage(browser, testInfo);
+  const { staff: staffLogin } = await control("/fixtures");
+
+  await register(student);
+  const code = await placeOrder(student, "Tea");
+  await signInStaff(staff, staffLogin);
+  await staff.waitForURL("**/staff/orders");
+  await staff.getByTestId(`order-${code}`).click();
+  await staff.getByRole("button", { name: "✓ Accept Order" }).click();
+  await expect(staff.getByText("Order accepted. The customer can now pay.")).toBeVisible();
+
+  await student.clock.install({ time: new Date() });
+  await student.goto("/orders");
+  await student.getByTestId(`order-${code}`).getByRole("link", { name: "Pay Now →" }).click();
+  await expect(student.getByRole("timer")).toBeVisible();
+  await expect(student.getByRole("button", { name: /^Pay ₹/ })).toBeEnabled();
+
+  await student.clock.fastForward("05:05");
+  await expect(student.getByRole("heading", { name: "Payment Window Closed" }).first()).toBeVisible();
+  await expect(student.getByRole("timer")).toHaveCount(0);
+  await expect(student.getByRole("button", { name: /^Pay ₹/ })).toHaveCount(0);
+  await expect(student.getByRole("link", { name: "Order again" })).toBeVisible();
 });

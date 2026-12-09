@@ -133,6 +133,8 @@
   .heroLayer-biryani img, .heroLayer-biryani video, .heroLayer-wok img, .heroLayer-wok video { object-position: 100% 70%; }
   .heroLayer-dosa img, .heroLayer-dosa video { object-position: 90% 70%; }
   .heroControls { position: static; justify-content: flex-start; flex-wrap: wrap; gap: 12px; order: 1; padding: 10px 20px 0; }
+  /* The caption always takes its own row, so the controls keep one height as the scenes change. */
+  .heroCaption { flex: 1 0 100%; min-height: 1.4em; }
   .heroContent { order: 2; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 18px 20px 54px; }
   .statusPanel { width: 100%; max-width: 460px; }
   .landingToolbar { flex-direction: column; gap: 12px; }

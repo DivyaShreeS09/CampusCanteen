@@ -5,6 +5,7 @@ import Image from "next/image";
 import Icon from "@/components/icons";
 import { DIET_LABEL, TAG_LABEL, dietOf } from "@/lib/menu";
 import { rupees } from "@/lib/format";
+import { photoFor } from "@/lib/photos";
 
 // Where the dish sits in the tall photographs, so the card crop keeps it.
 const FOCUS = {
@@ -16,21 +17,22 @@ const FOCUS = {
 
 export function MenuImage({ item }) {
   const [failed, setFailed] = useState(null); // the address that did not load
-  if (!item.image || failed === item.image) {
+  const src = item.image || photoFor(item.name);
+  if (!src || failed === src) {
     return <div className="foodPhoto foodPhotoEmpty" role="img" aria-label={`No photograph of ${item.name}`}><Icon name="plate" size={44} stroke={1.2} /></div>;
   }
   return (
     <Image
-      src={item.image}
+      src={src}
       alt={item.name}
       width={600}
       height={450}
       sizes="(max-width: 600px) 92vw, (max-width: 1100px) 45vw, 330px"
       // Remote images are served as they are: no allowlist of hosts to maintain.
-      unoptimized={item.image.startsWith("http")}
-      onError={() => setFailed(item.image)}
+      unoptimized={src.startsWith("http")}
+      onError={() => setFailed(src)}
       className="foodPhoto"
-      style={FOCUS[item.image] ? { objectPosition: FOCUS[item.image] } : undefined}
+      style={FOCUS[src] ? { objectPosition: FOCUS[src] } : undefined}
     />
   );
 }

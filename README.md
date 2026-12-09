@@ -78,8 +78,9 @@ sales figures or preparation promises.
 ## Screenshots
 
 Taken from this release running locally with fictional accounts. The two payment screens use
-Razorpay Test Mode; the others use a simulated gateway. Menu photographs are not distributed with
-the repository, so items show a placeholder.
+Razorpay Test Mode; the others use a simulated gateway. These were taken before the menu
+photographs were added, so items show a placeholder; the running app now shows a photograph for each
+dish (see [photo credits](#photo-credits)).
 
 ### Customer
 
@@ -165,7 +166,7 @@ to read again through the authorised API, and pages poll if the live connection 
 |---|---|
 | Frontend | Next.js 16, React 18, plain responsive CSS |
 | Backend | Node.js 22, Express 4, Zod validation, Helmet |
-| Database | MongoDB with Mongoose 8 |
+| Database | MongoDB with Mongoose 9 |
 | Payments | Razorpay |
 | Communication | REST APIs and server-sent events |
 | Email | Resend (verification and recovery codes) |
@@ -273,7 +274,8 @@ Checked against Razorpay in **Test Mode** on a local installation with a tempora
 | Declined netbanking payment | Reported to the customer; the order stayed payable |
 | UPI or QR payment, cards, wallets | Not tried; Razorpay states that QR payment needs Live Mode |
 | Webhooks | Not tried against Razorpay; they need a public address |
-| Expiry and recovery after closing the browser | Tested with the simulated gateway only |
+| Closing Checkout without paying, repeated confirmations, a wrong amount, expiry, late payment | Tested with the simulated gateway only, not against Razorpay |
+| The five minutes running out | Browser test with a skipped clock: the page stops offering payment |
 
 - Use Razorpay **Test Mode** and an isolated database for demonstrations. Make no real transactions
   while testing.
@@ -301,13 +303,13 @@ Results for this release on Node 22.23.5, Windows 11, December 2026:
 | Check | Result |
 |---|---|
 | Backend tests | 152 of 152 passed |
-| Frontend unit tests | 25 of 25 passed |
-| Browser tests, desktop and mobile | 60 passed, 2 skipped |
+| Frontend unit tests | 26 of 26 passed |
+| Browser tests, desktop and mobile | 66 passed, 0 skipped |
 | Lint and production build | Clean |
 | `npm audit`, frontend and backend | No known vulnerabilities |
 
-The two skipped browser tests check image resizing and need the menu photographs, which are not in
-this repository. They passed on a copy that has them.
+The browser tests include one that waits and checks the payment countdown actually counts down, and
+one that jumps the clock past the five minutes and checks that the page stops offering payment.
 
 | Command | Run in | Covers |
 |---|---|---|
@@ -332,7 +334,7 @@ distance is included.
 | Measure | Desktop 1440 px, unthrottled | Phone 390 px, 1.6 Mbit/s, 150 ms, 4× slower CPU |
 |---|---|---|
 | Largest contentful paint | 0.32 s | 1.30 s |
-| Cumulative layout shift | 0.005 | **0.37, which is poor** (target 0.1 or less) |
+| Cumulative layout shift | 0.005 | 0.006 over 35 s (it was 0.37 before the hero caption was given its own row) |
 | Transferred in the first 3 s | 10.1 MB, mostly video | 0.97 MB, no video |
 | Transferred after watching | 24.6 MB after 70 s | 1.05 MB after 30 s |
 
@@ -401,7 +403,6 @@ Free tiers are for demonstration, not production.
   Razorpay itself.
 - Rate limits, caches and the email queue are per server instance.
 - Next.js 16 treats React 18 as deprecated.
-- On a slow phone the front page shifts noticeably while it loads (see [performance](#performance)).
 
 ## Before commercial use
 
@@ -419,6 +420,16 @@ Free tiers are for demonstration, not production.
 None of these exist yet: QR-based pickup, demand forecasting, inventory analytics, more languages,
 configurable branding, operational analytics, installable web app, more payment providers,
 multi-location management and better preparation-time estimates.
+
+## Photo credits
+
+The menu photographs are pictures of the dishes from Wikimedia Commons, under Creative Commons
+licences (CC BY, CC BY-SA) or in the public domain. Each was cropped to 4:3 and compressed; nothing
+else was changed. They illustrate the dishes and are not photographs of any real canteen's food. The
+photographer, licence and source of each are listed in the app at `/credits` and in
+`frontend/src/data/photoCredits.js`. Staff can replace any photograph from the menu manager; a
+picture chosen there always wins. Share-alike licences apply to the pictures themselves, not to the
+code.
 
 ## Developer
 
