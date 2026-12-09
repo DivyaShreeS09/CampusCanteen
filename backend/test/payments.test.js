@@ -431,3 +431,125 @@ test("money paid just before the deadline counts even if it is reported afterwar
     await webhook("payment.captured", { ...payment, created_at: Math.floor(deadline / 1000) - 5 });
     assert.equal((await w.stored(id)).status, "PAYMENT_VERIFIED");
 });
+
+// ── Razorpay refusing to show a payment ("Access Denied" on that lookup only) ─────────────────
+
+test("a signed callback is settled from the gateway order when the payment lookup is denied", async () => {
+    const w = await h.world();
+    const { id, session } = await w.awaitingPayment();
+    const result = w.pay(session.razorpayOrderId);
+    mock().denyLookups = true;
+    const res = await w.verify(id, result);
+    mock().denyLookups = false;
+    assert.equal(res.status, 200);
+    assert.equal(res.body.order.status, "PAYMENT_VERIFIED");
+    const order = await w.stored(id);
+    assert.equal(order.razorpayPaymentId, result.payment.id);
+    assert.equal(order.paymentStatus, "PAID");
+    assert.equal(order.history.filter((e) => e.status === "PAYMENT_VERIFIED").length, 1);
+    assert.equal(order.history.find((e) => e.status === "PAYMENT_VERIFIED").note, "callback:order");
+    // The same callback again changes nothing.
+    assert.equal((await w.verify(id, result)).status, 200);
+    assert.equal((await w.stored(id)).history.filter((e) => e.status === "PAYMENT_VERIFIED").length, 1);
+});
+
+test("with the lookup denied and nothing confirmed, the order is not paid and the screen says it is confirming", async () => {
+    const w = await h.world();
+    const { id, session } = await w.awaitingPayment();
+    mock().denyLookups = true;
+
+    // Not captured, or captured for the wrong amount: the order stays unpaid however the browser insists.
+    for (const overrides of [{ status: "authorized" }, { amount: 100 }]) {
+        const res = await w.verify(id, w.pay(session.razorpayOrderId, overrides));
+        assert.equal(res.status, 202, JSON.stringify(overrides));
+        assert.equal(res.body.outcome, "verifying");
+        assert.equal(res.body.order.status, "ACCEPTED");
+        assert.equal(res.body.order.paymentStatus, "PENDING");
+        assert.equal(res.body.order.paymentVerifying, true);
+    }
+    assert.equal((await w.stored(id)).razorpayPaymentId ?? null, null);
+    const listed = (await w.student.get("/api/orders/my?scope=active")).body.orders.find((o) => o._id === id);
+    assert.equal(listed.paymentVerifying, true, "the orders list also shows it");
+
+    // A forged signature is refused outright and leaves no claim behind.
+    const other = await w.awaitingPayment();
+    const forged = await w.student.post(`/api/pay/orders/${other.id}/verify`, { razorpayPaymentId: "pay_forged123", razorpaySignature: "0".repeat(64) });
+    assert.equal(forged.body.code, "BAD_SIGNATURE");
+    assert.equal((await w.stored(other.id)).paymentClaim ?? null, null);
+    mock().denyLookups = false;
+});
+
+test("a delayed or repeated webhook settles a payment the callback could not confirm, once", async () => {
+    const w = await h.world();
+    const { id, session } = await w.awaitingPayment();
+    const result = w.pay(session.razorpayOrderId, { status: "authorized" });
+    mock().denyLookups = true;
+    assert.equal((await w.verify(id, result)).body.outcome, "verifying");
+    mock().denyLookups = false;
+
+    // Razorpay's own signed notification carries the captured payment.
+    const captured = { ...result.payment, status: "captured" };
+    const sent = await Promise.all([1, 2, 3].map((n) => webhook("payment.captured", captured, { id: `evt_${n}` })));
+    assert.ok(sent.every((r) => r.status === 200));
+    await webhook("order.paid", captured, { id: "evt_4" });
+    const order = await w.stored(id);
+    assert.equal(order.status, "PAYMENT_VERIFIED");
+    assert.equal(order.razorpayPaymentId, captured.id);
+    assert.equal(order.history.filter((e) => e.status === "PAYMENT_VERIFIED").length, 1);
+    assert.equal((await w.student.get(`/api/orders/${id}`)).body.paymentVerifying, false);
+});
+
+test("an unverified webhook, or one for the wrong amount, never marks an order paid while confirming", async () => {
+    const w = await h.world();
+    const { id, session } = await w.awaitingPayment();
+    const result = w.pay(session.razorpayOrderId, { status: "authorized" });
+    mock().denyLookups = true;
+    await w.verify(id, result);
+    mock().denyLookups = false;
+    assert.equal((await webhook("payment.captured", { ...result.payment, status: "captured" }, { secret: "wrong" })).status, 400);
+    await webhook("payment.captured", { ...result.payment, status: "captured", amount: 100 }, { id: "evt_short" });
+    assert.equal((await w.stored(id)).status, "ACCEPTED");
+    assert.equal((await w.stored(id)).reviewFlag, "AMOUNT_MISMATCH");
+});
+
+test("checking again settles a claimed payment once the gateway order shows it paid; without a claim the denial is reported", async () => {
+    const w = await h.world();
+    const claimed = await w.awaitingPayment();
+    const result = w.pay(claimed.session.razorpayOrderId, { status: "authorized" });
+    mock().denyLookups = true;
+    assert.equal((await w.verify(claimed.id, result)).body.outcome, "verifying");
+    assert.equal((await w.student.post(`/api/pay/orders/${claimed.id}/check`)).body.order.status, "ACCEPTED", "not paid yet at the gateway");
+
+    // The gateway later captures it; the lookup is still denied, the order read is not.
+    result.payment.status = "captured";
+    const check = await w.student.post(`/api/pay/orders/${claimed.id}/check`);
+    assert.equal(check.body.order.status, "PAYMENT_VERIFIED");
+    assert.equal((await w.stored(claimed.id)).razorpayPaymentId, result.payment.id);
+
+    // Nothing was reported by the browser, so there is no payment id to settle: say so, change nothing.
+    const silent = await w.awaitingPayment();
+    w.pay(silent.session.razorpayOrderId);
+    assert.equal((await w.student.post(`/api/pay/orders/${silent.id}/check`)).status, 502);
+    assert.equal((await w.stored(silent.id)).status, "ACCEPTED");
+    mock().denyLookups = false;
+    assert.equal((await w.student.post(`/api/pay/orders/${silent.id}/check`)).body.order.status, "PAYMENT_VERIFIED");
+});
+
+test("a payment confirmed only after the window closed is refunded rather than served, and a brief gateway outage changes nothing", async () => {
+    const w = await h.world();
+    const { id, session } = await w.awaitingPayment();
+    const result = w.pay(session.razorpayOrderId, { status: "authorized" });
+    mock().denyLookups = true;
+    await w.verify(id, result);
+    h.setTime("2030-01-07", 665 + config.payments.windowMinutes + 5);
+    result.payment.status = "captured";
+    mock().down = true;
+    assert.equal((await w.student.post(`/api/pay/orders/${id}/check`)).body.order.paymentVerifying, true, "an outage is not an answer: still confirming");
+    assert.equal((await w.stored(id)).status, "ACCEPTED");
+    mock().down = false;
+    await w.student.post(`/api/pay/orders/${id}/check`);
+    mock().denyLookups = false;
+    const order = await w.stored(id);
+    assert.equal(order.status, "REFUND_PENDING", "late money is returned, not turned into an order");
+    assert.equal(order.razorpayPaymentId, result.payment.id);
+});

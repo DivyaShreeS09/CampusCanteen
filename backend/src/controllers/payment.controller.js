@@ -36,7 +36,7 @@ exports.verify = wrap(async (req, res) => {
     const order = await own(req);
     const outcome = await payments.verifyCallback(order, body);
     if (outcome === "mismatch") throw new HttpError(409, "The payment did not match this order. Staff have been alerted.", "PAYMENT_MISMATCH");
-    res.status(outcome === "pending" ? 202 : 200).json({ outcome, order: await reload(order._id) });
+    res.status(["pending", "verifying"].includes(outcome) ? 202 : 200).json({ outcome, order: await reload(order._id) });
 });
 
 // Recovery after a closed tab or dropped connection: ask the gateway directly.
@@ -49,10 +49,10 @@ exports.check = wrap(async (req, res) => {
 // Registered only when PAYMENT_PROVIDER=mock (never possible in production).
 exports.mockPay = wrap(async (req, res) => {
     if (config.payments.provider !== "mock") throw new HttpError(404, "Not found.", "NOT_FOUND");
-    const body = parse(z.strictObject({ fail: z.boolean().default(false) }), req.body);
+    const body = parse(z.strictObject({ fail: z.boolean().default(false), hold: z.boolean().default(false) }), req.body);
     const order = await own(req);
     if (!order.razorpayOrderId) throw new HttpError(409, "Start the payment first.", "INVALID_STATE");
-    const { payment, signature } = gateway.getClient().simulatePayment(order.razorpayOrderId, body.fail ? { status: "failed" } : {});
+    const { payment, signature } = gateway.getClient().simulatePayment(order.razorpayOrderId, body.fail ? { status: "failed" } : body.hold ? { status: "authorized" } : {});
     if (body.fail) await payments.applyPayment(order._id, payment, "mock");
     res.json({ razorpayPaymentId: payment.id, razorpaySignature: signature, failed: body.fail });
 });

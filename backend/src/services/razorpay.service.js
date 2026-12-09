@@ -13,14 +13,25 @@ function createMockClient() {
     const id = (prefix) => `${prefix}_mock${randomToken(9).replace(/[^A-Za-z0-9]/g, "x")}`;
     const mock = {
         down: false,
+        /** Razorpay answering "Access Denied" to looking a payment up, while orders still work. */
+        denyLookups: false,
         calls: { createOrder: 0, refund: 0 },
         _guard() { if (mock.down) throw new Error("gateway unavailable"); },
+        _lookup() { mock._guard(); if (mock.denyLookups) throw Object.assign(new Error("Access Denied"), { error: { description: "Access Denied" } }); },
         orders: {
             async create(data) { mock._guard(); mock.calls.createOrder++; const order = { id: id("order"), status: "created", ...data }; orders.set(order.id, order); return order; },
-            async fetchPayments(orderId) { mock._guard(); return { items: [...payments.values()].filter((p) => p.order_id === orderId) }; },
+            async fetch(orderId) {
+                mock._guard();
+                const order = orders.get(orderId);
+                if (!order) throw new Error("order not found");
+                const captured = [...payments.values()].filter((p) => p.order_id === orderId && p.status === "captured");
+                const paid = captured.reduce((sum, p) => sum + p.amount, 0);
+                return { ...order, status: paid >= order.amount ? "paid" : "created", amount_paid: paid, amount_due: Math.max(order.amount - paid, 0) };
+            },
+            async fetchPayments(orderId) { mock._lookup(); return { items: [...payments.values()].filter((p) => p.order_id === orderId) }; },
         },
         payments: {
-            async fetch(paymentId) { mock._guard(); const p = payments.get(paymentId); if (!p) throw new Error("payment not found"); return p; },
+            async fetch(paymentId) { mock._lookup(); const p = payments.get(paymentId); if (!p) throw new Error("payment not found"); return p; },
             async refund(paymentId, data) {
                 mock._guard();
                 mock.calls.refund++;
@@ -28,8 +39,10 @@ function createMockClient() {
                 refunds.set(refund.id, refund);
                 return refund;
             },
-            async fetchMultipleRefund(paymentId) { mock._guard(); return { items: [...refunds.values()].filter((r) => r.payment_id === paymentId) }; },
+            async fetchMultipleRefund(paymentId) { mock._lookup(); return { items: [...refunds.values()].filter((r) => r.payment_id === paymentId) }; },
         },
+        /** Test control: the bank settles every payment that was only authorised. */
+        captureAll() { for (const p of payments.values()) if (p.status === "authorized") p.status = "captured"; },
         /** What a customer paying in Checkout would produce. */
         simulatePayment(orderId, overrides = {}) {
             const order = orders.get(orderId);
@@ -77,6 +90,7 @@ async function call(fn, { retry = false } = {}) {
 
 const createOrder = ({ amountPaise, internalOrderId }) =>
     call((c) => c.orders.create({ amount: amountPaise, currency: "INR", receipt: String(internalOrderId), notes: { internalOrderId: String(internalOrderId) } }));
+const fetchOrder = (orderId) => call((c) => c.orders.fetch(orderId), { retry: true });
 const fetchPayment = (paymentId) => call((c) => c.payments.fetch(paymentId), { retry: true });
 const fetchOrderPayments = (orderId) => call((c) => c.orders.fetchPayments(orderId), { retry: true }).then((r) => r.items || []);
 const fetchRefunds = (paymentId) => call((c) => c.payments.fetchMultipleRefund(paymentId), { retry: true }).then((r) => r.items || []);
@@ -89,4 +103,4 @@ const verifyPaymentSignature = ({ razorpayOrderId, razorpayPaymentId, razorpaySi
 const verifyWebhookSignature = ({ rawBody, signature }) =>
     Boolean(config.payments.webhookSecret && rawBody && signature) && safeEqual(hmac(config.payments.webhookSecret, rawBody), signature);
 
-module.exports = { getClient, createOrder, fetchPayment, fetchOrderPayments, fetchRefunds, createRefund, verifyPaymentSignature, verifyWebhookSignature };
+module.exports = { getClient, createOrder, fetchOrder, fetchPayment, fetchOrderPayments, fetchRefunds, createRefund, verifyPaymentSignature, verifyWebhookSignature };

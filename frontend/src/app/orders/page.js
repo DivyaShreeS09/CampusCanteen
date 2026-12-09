@@ -78,7 +78,9 @@ function OrderCard({ order, onAction, busy }) {
 
       <div className="orderActions row">
         <span className="amountChip">{rupees(order.totalPaise)}</span>
-        {order.status === "ACCEPTED" && <Link href={`/pay/${order._id}`} className="btn btn-primary">Pay Now →</Link>}
+        {order.status === "ACCEPTED" && (order.paymentVerifying
+          ? <Link href={`/pay/${order._id}`} className="btn">Confirming your payment…</Link>
+          : <Link href={`/pay/${order._id}`} className="btn btn-primary">Pay Now →</Link>)}
         {order.status === "PICKUP_VERIFIED" && (
           <button type="button" className="btn btn-success" disabled={busy} onClick={() => onAction(order, "complete")}>✓ Confirm Pickup</button>
         )}

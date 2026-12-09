@@ -31,8 +31,12 @@ function base(order) {
 }
 
 /** Only the owner ever receives the pickup PIN. */
+/** The browser reported a signed payment that the gateway has not yet confirmed. */
+const verifying = (order) => Boolean(order.paymentClaim?.paymentId) && order.status === "ACCEPTED" && ["PENDING", "FAILED"].includes(order.paymentStatus);
+
 const forStudent = (order) => ({
     ...base(order),
+    paymentVerifying: verifying(order),
     transactionId: order.razorpayPaymentId || null,
     pickupCode: PIN_VISIBLE.includes(order.status) ? order.pickupCode || null : null,
 });
@@ -40,6 +44,7 @@ const forStudent = (order) => ({
 const forStaff = (order) => ({
     ...base(order),
     studentName: order.studentName || order.student?.name || "Student",
+    paymentVerifying: verifying(order),
     transactionId: order.razorpayPaymentId || null,
     reviewFlag: order.reviewFlag || null,
     pickupLocked: (order.pickupAttempts || 0) >= 5,

@@ -72,6 +72,13 @@ async function main() {
             const mail = [...mailer.outbox].reverse().find((m) => m.to === url.searchParams.get("to"));
             return reply({ code: /\b\d{6}\b/.exec(mail?.text || "")?.[0] || null });
         }
+        // Simulated gateway only: refuse payment lookups, or let held payments settle.
+        if (url.pathname === "/gateway") {
+            const mock = require("../src/services/razorpay.service").getClient();
+            if (url.searchParams.has("deny")) mock.denyLookups = url.searchParams.get("deny") === "1";
+            if (url.searchParams.has("capture")) mock.captureAll();
+            return reply({ denyLookups: mock.denyLookups });
+        }
         res.statusCode = 404;
         reply({});
     }).listen(CONTROL_PORT, "127.0.0.1", () => console.log(`local stack ready: api :${PORT}, control :${CONTROL_PORT}`));

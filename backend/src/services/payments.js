@@ -33,6 +33,7 @@ async function applyPayment(orderId, payment, source) {
     await recordAttempt(order._id, payment, source);
 
     if (payment.status === "failed") {
+        await Order.updateOne({ _id: order._id, "paymentClaim.paymentId": payment.id }, { $unset: { paymentClaim: 1 } });
         // A failed attempt never overrides a captured payment.
         await Order.updateOne({ _id: order._id, status: "ACCEPTED", paymentStatus: { $in: UNPAID } }, { $set: { paymentStatus: "FAILED" } });
         return "failed";
@@ -123,13 +124,54 @@ async function startPayment(order) {
     }
 }
 
+const gatewayFailed = (err) => err instanceof HttpError && err.code === "GATEWAY_ERROR";
+
+/**
+ * Fallback when the gateway will not show us the payment itself (for example "Access Denied"
+ * on that one lookup). The order is still readable: it counts as paid only when Razorpay
+ * reports it fully paid, in rupees, for exactly the amount we asked for. The payment id comes
+ * from a callback whose signature was already checked against our own order. Returns null
+ * when that cannot be established, and never marks anything paid on its own say-so.
+ */
+async function confirmViaOrder(order, paymentId, source) {
+    let remote;
+    try {
+        remote = await gateway.fetchOrder(order.razorpayOrderId);
+    } catch (err) {
+        if (gatewayFailed(err)) return null;
+        throw err;
+    }
+    const total = totalPaiseOf(order);
+    if (!remote || remote.id !== order.razorpayOrderId || remote.status !== "paid" || remote.currency !== "INR" || remote.amount !== total || remote.amount_paid !== total) return null;
+    // The money has moved by now; judging lateness by this moment errs towards a refund, never towards a free meal.
+    const payment = { id: paymentId, order_id: remote.id, status: "captured", amount: remote.amount_paid, currency: remote.currency, created_at: Math.floor(clock.now().getTime() / 1000) };
+    return applyPayment(order._id, payment, source);
+}
+
+/** Remembers a signature-checked payment id so the screen can say "confirming" instead of offering to pay again. */
+const claimPayment = (order, paymentId) =>
+    Order.updateOne(
+        { _id: order._id, status: "ACCEPTED", paymentStatus: { $in: UNPAID }, "paymentClaim.paymentId": { $exists: false } },
+        { $set: { paymentClaim: { paymentId, at: clock.now() } } }
+    );
+
 /** Checkout success callback: signature against OUR stored id, then ask the gateway. */
 async function verifyCallback(order, { razorpayPaymentId, razorpaySignature }) {
     if (!order.razorpayOrderId) throw new HttpError(409, "No payment session exists for this order.", "INVALID_STATE");
     if (!gateway.verifyPaymentSignature({ razorpayOrderId: order.razorpayOrderId, razorpayPaymentId, razorpaySignature })) {
         throw new HttpError(400, "Payment signature verification failed.", "BAD_SIGNATURE");
     }
-    const payment = await gateway.fetchPayment(razorpayPaymentId);
+    let payment;
+    try {
+        payment = await gateway.fetchPayment(razorpayPaymentId);
+    } catch (err) {
+        if (!gatewayFailed(err)) throw err;
+        logger.warn("payment lookup failed after a signed callback", { order: String(order._id), cause: err.cause });
+        const outcome = await confirmViaOrder(order, razorpayPaymentId, "callback:order");
+        if (outcome) return outcome;
+        await claimPayment(order, razorpayPaymentId);
+        return "verifying"; // the webhook or the next check settles it
+    }
     return applyPayment(order._id, payment, "callback");
 }
 
@@ -176,9 +218,17 @@ async function reconcile(orderId) {
     if (!order) return "missing";
     let outcome = "unchanged";
     if (order.razorpayOrderId && UNPAID.includes(order.paymentStatus)) {
-        const payments = await gateway.fetchOrderPayments(order.razorpayOrderId);
+        let payments = null;
+        try {
+            payments = await gateway.fetchOrderPayments(order.razorpayOrderId);
+        } catch (err) {
+            if (!gatewayFailed(err)) throw err;
+            // Only a payment id the browser already reported (signature-checked) can be settled without the listing.
+            if (!order.paymentClaim?.paymentId) throw err;
+            outcome = (await confirmViaOrder(order, order.paymentClaim.paymentId, "reconcile:order")) || "pending";
+        }
         // Failures first so a capture always has the last word.
-        for (const payment of payments.sort((a, b) => (a.status === "captured") - (b.status === "captured"))) {
+        for (const payment of (payments || []).sort((a, b) => (a.status === "captured") - (b.status === "captured"))) {
             outcome = await applyPayment(order._id, payment, "reconcile");
         }
     }

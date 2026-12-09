@@ -262,6 +262,10 @@ and `SCAS` are what the database stores). All are read when the frontend is buil
 - Money paid in time but reported late is accepted; money paid after the window is marked for refund.
 - The browser sends item IDs and quantities; prices are computed on the server.
 - Checkout signatures and webhooks are verified, and the captured amount must match the order.
+- If Razorpay will not show a payment that the browser reported with a valid signature, the order is
+  settled only when Razorpay's own record of the order says it is fully paid for the right amount in
+  rupees. Otherwise it stays unpaid, the screen says the payment is being confirmed (and does not offer
+  to pay again), and the signed webhook or the next check settles it.
 - The simulated gateway is refused in production.
 
 Checked against Razorpay in **Test Mode** on a local installation with a temporary database:
@@ -271,9 +275,12 @@ Checked against Razorpay in **Test Mode** on a local installation with a tempora
 | Razorpay Checkout opens with the order amount and the time left | Worked; UPI (including QR), cards, netbanking, wallet and pay later were listed |
 | Successful netbanking payment | Verified by the server; customer and staff screens updated by themselves |
 | Declined netbanking payment | Reported to the customer; the order stayed payable |
+| Refund of a paid order, issued by staff | Created at Razorpay and processed; the order shows the refund as requested until the refund notification or a check completes it |
+| Payment recorded once for one order | Razorpay held exactly one captured payment, for the order's amount, in INR |
 | UPI or QR payment, cards, wallets | Not tried; Razorpay states that QR payment needs Live Mode |
-| Webhooks | Not tried against Razorpay; they need a public address |
-| Closing Checkout without paying, repeated confirmations, a wrong amount, expiry, late payment | Tested with the simulated gateway only, not against Razorpay |
+| Webhooks | Not yet received from Razorpay on the hosted address; the endpoint rejects bad signatures. Webhook handling is tested with signed test requests only |
+| Closing Checkout without paying | Not conclusive: the automated run could not dismiss Checkout |
+| Repeated or forged confirmations, a wrong amount, expiry, late payment, Razorpay refusing a payment lookup | Tested with the simulated gateway only, not against Razorpay |
 | The five minutes running out | Browser test with a skipped clock: the page stops offering payment |
 
 - Use Razorpay **Test Mode** and an isolated database for demonstrations. Make no real transactions
@@ -301,9 +308,9 @@ Results for this release on Node 22.23.5, Windows 11, December 2026:
 
 | Check | Result |
 |---|---|
-| Backend tests | 152 of 152 passed |
+| Backend tests | 158 of 158 passed |
 | Frontend unit tests | 26 of 26 passed |
-| Browser tests, desktop and mobile | 66 passed, 0 skipped |
+| Browser tests, desktop and mobile | 68 passed, 0 skipped |
 | Lint and production build | Clean |
 | `npm audit`, frontend and backend | No known vulnerabilities |
 
@@ -405,6 +412,9 @@ Free tiers are for demonstration, not production.
 - Section suggestions rely on words in names, mainly South Indian and common cafeteria food.
 - Webhooks, UPI/QR payment and recovery of an unreported payment have not been tested against
   Razorpay itself.
+- Razorpay sometimes answered "Access Denied" to API calls during testing, on single calls such as
+  looking up one payment. It stopped without any change to the application, and the cause was not
+  established (Razorpay lists IP allowlisting as a common cause). The recovery above covers it.
 - Rate limits, caches and the email queue are per server instance.
 - Next.js 16 treats React 18 as deprecated.
 

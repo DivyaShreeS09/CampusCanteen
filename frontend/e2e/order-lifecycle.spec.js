@@ -183,3 +183,47 @@ test("when the five minutes run out, the page says so and stops offering payment
   await expect(student.getByRole("button", { name: /^Pay ₹/ })).toHaveCount(0);
   await expect(student.getByRole("link", { name: "Order again" })).toBeVisible();
 });
+
+test("when Razorpay cannot confirm a payment yet, the customer is told so and is not asked to pay again", async ({ browser }, testInfo) => {
+  const student = await newPage(browser, testInfo);
+  const staff = await newPage(browser, testInfo);
+  const { staff: staffLogin } = await control("/fixtures");
+  await register(student, "Meena Subramanian");
+  const code = await placeOrder(student, "Tea");
+  await signInStaff(staff, staffLogin);
+  await staff.waitForURL("**/staff/orders");
+  await staff.getByTestId(`order-${code}`).click();
+  await staff.getByRole("button", { name: "✓ Accept Order" }).click();
+  await expect(staff.getByText("Order accepted. The customer can now pay.")).toBeVisible();
+
+  await student.goto("/orders");
+  await student.getByTestId(`order-${code}`).getByRole("link", { name: "Pay Now →" }).click();
+  await expect(student.getByRole("button", { name: /^Pay ₹/ })).toBeVisible();
+
+  try {
+    // Razorpay refuses to show the payment, and the money is only authorised so far.
+    await control("/gateway?deny=1");
+    await student.route("**/mock-pay", (route) => route.continue({ postData: JSON.stringify({ hold: true }) }));
+    await student.getByRole("button", { name: /^Pay ₹/ }).click();
+    await expect(student.getByText(/confirming it with Razorpay/)).toBeVisible();
+    await expect(student.getByRole("button", { name: /^Pay ₹/ })).toHaveCount(0);
+    await expect(student.getByText(/Payment verified ✓/)).toHaveCount(0);
+    await checkPage(student, "payment being confirmed");
+
+    // Closing and reopening the page keeps the message; the order list does not offer to pay either.
+    await student.reload();
+    await expect(student.getByText(/confirming it with Razorpay/)).toBeVisible();
+    await expect(student.getByRole("button", { name: /^Pay ₹/ })).toHaveCount(0);
+    await student.goto("/orders");
+    await expect(student.getByTestId(`order-${code}`).getByRole("link", { name: "Pay Now →" })).toHaveCount(0);
+    await expect(student.getByTestId(`order-${code}`)).toContainText("Confirming your payment");
+
+    // The bank settles it. The lookup is still refused, yet the next check confirms it from the gateway order.
+    await control("/gateway?capture=1");
+    await student.getByTestId(`order-${code}`).getByRole("link", { name: /Confirming your payment/ }).click();
+    await expect(student.getByText(/Payment verified ✓/)).toBeVisible({ timeout: 40000 });
+    await expect(staff.getByRole("button", { name: "Start Preparing" })).toBeVisible({ timeout: 40000 });
+  } finally {
+    await control("/gateway?deny=0");
+  }
+});

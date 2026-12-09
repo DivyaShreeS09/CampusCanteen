@@ -51,6 +51,8 @@ const orderSchema = new mongoose.Schema({
     paymentMethod: { type: String },
     paymentExpiresAt: { type: Date },
     gatewayLockAt: { type: Date },
+    // A payment id the browser reported with a valid signature, while the gateway could not yet confirm it.
+    paymentClaim: { paymentId: String, at: Date },
     attempts: [{ _id: false, paymentId: String, status: String, amountPaise: Number, method: String, error: String, source: String, at: Date }],
     extraCaptures: [String],
     reviewFlag: { type: String },

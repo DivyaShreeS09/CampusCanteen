@@ -103,13 +103,20 @@ export default function PaymentPage() {
   useEffect(() => {
     if (closed) askGateway.current();
   }, [closed]);
+  // A signed payment the gateway has not confirmed yet: ask again every few seconds.
+  const confirming = Boolean(order?.paymentVerifying);
+  useEffect(() => {
+    if (!confirming) return undefined;
+    const timer = setInterval(() => askGateway.current(), 8000);
+    return () => clearInterval(timer);
+  }, [confirming]);
 
   async function confirm(razorpayPaymentId, razorpaySignature) {
     setInfo("Confirming your payment…");
     try {
       const result = await api(`/api/pay/orders/${orderId.current}/verify`, { method: "POST", body: { razorpayPaymentId, razorpaySignature } });
       setOrder(result.order);
-      setInfo(result.outcome === "pending" ? "Payment received and awaiting confirmation. This page will update." : "");
+      setInfo(["pending", "verifying"].includes(result.outcome) ? "Payment received and awaiting confirmation. This page will update." : "");
     } catch (err) {
       setInfo("");
       setPayError(`${err.message} If money was debited it will be confirmed automatically — do not pay again yet.`);
@@ -183,7 +190,8 @@ export default function PaymentPage() {
     );
   }
 
-  const payable = order.status === "ACCEPTED" && !closed;
+  const verifying = order.status === "ACCEPTED" && Boolean(order.paymentVerifying);
+  const payable = order.status === "ACCEPTED" && !closed && !verifying;
   const [heading, sub] = order.status === "ACCEPTED" && closed
     ? ["Payment Window Closed", "If you have already paid, this page will update. Otherwise place a new order."]
     : HEADING[order.status] || HEADING.ACCEPTED;
@@ -218,6 +226,7 @@ export default function PaymentPage() {
               {order.transactionId ? ` · ${order.transactionId}` : ""}
             </Notice>
           )}
+          {verifying && <Notice tone="info">We received your payment and are confirming it with Razorpay. Please do not pay again; this page updates by itself.</Notice>}
           {payable && order.paymentStatus === "FAILED" && <Notice>Your last payment attempt did not go through. No amount was captured for it.</Notice>}
           {payable && (
             <div className="upiHintBox">
