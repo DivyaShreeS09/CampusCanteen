@@ -67,7 +67,7 @@ async function throttleMail(address, purpose) {
         await MailThrottle.updateOne(
             { _id, $or: [{ expiresAt: { $lte: now } }, { lastAt: { $lte: new Date(now - RESEND_MS) }, count: { $lt: MAILS_PER_ADDRESS } }] },
             [{ $set: { count: { $cond: [fresh, { $add: ["$count", 1] }, 1] }, expiresAt: { $cond: [fresh, "$expiresAt", new Date(now.getTime() + MAIL_WINDOW_MS)] }, lastAt: now } }],
-            { upsert: true }
+            { upsert: true, updatePipeline: true }
         );
     } catch (err) {
         if (err.code !== 11000) throw err;
@@ -101,7 +101,7 @@ async function reserveForNetwork(req) {
             await MailThrottle.updateOne(
                 { _id, $or: [{ expiresAt: { $lte: now } }, { count: { $lt: limit } }] },
                 [{ $set: { count: { $cond: [fresh, { $add: ["$count", 1] }, 1] }, expiresAt: { $cond: [fresh, "$expiresAt", new Date(now.getTime() + MAIL_WINDOW_MS)] }, lastAt: now } }],
-                { upsert: true }
+                { upsert: true, updatePipeline: true }
             );
             return _id;
         } catch (err) {
@@ -180,7 +180,7 @@ async function takeAttempt(limits) {
         const row = await LoginAttempt.findOneAndUpdate(
             { _id },
             [{ $set: { count: { $cond: [fresh, { $add: ["$count", 1] }, 1] }, expiresAt: { $cond: [fresh, "$expiresAt", new Date(now.getTime() + ATTEMPT_WINDOW_MS)] } } }],
-            { upsert: true, new: true }
+            { upsert: true, new: true, updatePipeline: true }
         ).lean();
         if (row.count > limit) throw new HttpError(429, "Too many attempts. Please wait 15 minutes or reset your password.", "RATE_LIMITED");
     }
