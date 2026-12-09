@@ -95,7 +95,6 @@ export default function Layout({ children, variant }) {
       </header>
 
       <main id="content" className={landing ? "landingMain" : "pageWrap"}>{children}</main>
-      <footer className="siteFoot"><Link href="/credits">Photo credits</Link></footer>
     </div>
   );
 }

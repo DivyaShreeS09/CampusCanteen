@@ -77,10 +77,9 @@ sales figures or preparation promises.
 
 ## Screenshots
 
-Taken from this release running locally with fictional accounts. The two payment screens use
-Razorpay Test Mode; the others use a simulated gateway. These were taken before the menu
-photographs were added, so items show a placeholder; the running app now shows a photograph for each
-dish (see [photo credits](#photo-credits)).
+Taken from this release running locally with fictional accounts and a simulated payment gateway, so
+the payment screens show the interface, not a real Razorpay transaction. The dish photographs are the
+project owner's; Parotta has no photograph yet and shows a neutral placeholder.
 
 ### Customer
 
@@ -357,7 +356,12 @@ Held to 0.1 of a CPU core, as on a free hosting tier, no tested level passed.
 
 ## Deployment
 
-Nothing is deployed from this repository yet.
+**Current status.** A demonstration is online: the website
+(<https://campuscanteen-app.vercel.app>, Vercel) calls the API (<https://campuscanteen-btvo.onrender.com>,
+Render) which uses a MongoDB Atlas free cluster holding fictional data. Razorpay is in Test Mode.
+Render's free service sleeps when idle, so the first request after a pause can take up to a minute.
+This is a live demonstration, **not a production deployment**; see
+[before commercial use](#before-commercial-use). The steps below recreate it.
 
 1. **Database.** Create a MongoDB Atlas cluster and a user limited to this application's database.
    Allow only the addresses that need access.
@@ -420,16 +424,6 @@ Free tiers are for demonstration, not production.
 None of these exist yet: QR-based pickup, demand forecasting, inventory analytics, more languages,
 configurable branding, operational analytics, installable web app, more payment providers,
 multi-location management and better preparation-time estimates.
-
-## Photo credits
-
-The menu photographs are pictures of the dishes from Wikimedia Commons, under Creative Commons
-licences (CC BY, CC BY-SA) or in the public domain. Each was cropped to 4:3 and compressed; nothing
-else was changed. They illustrate the dishes and are not photographs of any real canteen's food. The
-photographer, licence and source of each are listed in the app at `/credits` and in
-`frontend/src/data/photoCredits.js`. Staff can replace any photograph from the menu manager; a
-picture chosen there always wins. Share-alike licences apply to the pictures themselves, not to the
-code.
 
 ## Developer
 

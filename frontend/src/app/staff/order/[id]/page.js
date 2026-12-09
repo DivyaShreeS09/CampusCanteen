@@ -101,7 +101,7 @@ function Detail({ user }) {
           <h2>Items</h2>
           <div className="row">
             <Badge status={status} />
-            {order.paymentStatus === "PAID" && <Badge status="PAID" />}
+            {order.paymentStatus === "PAID" && status !== "PAYMENT_VERIFIED" && <Badge status="PAID" />}
             {order.paymentStatus === "FAILED" && <Badge status="FAILED" />}
           </div>
         </div>

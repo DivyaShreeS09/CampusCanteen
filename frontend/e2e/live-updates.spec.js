@@ -108,7 +108,11 @@ test("students and staff are told when a screen may be out of date", async ({ br
   await expect(warning(student)).toContainText("Your order status may be out of date", { timeout: 15000 });
   await checkPage(student, "stale order screen");
   await student.unroute("**/api/orders/my?scope=active**", refuse);
-  await warning(student).getByRole("button", { name: "Retry now" }).click();
+  // The page also retries by itself, and on a slow machine it can recover just before this click,
+  // which removes the button. A click that fails while the warning is still up is a real failure.
+  await warning(student).getByRole("button", { name: "Retry now" }).click({ timeout: 5000 }).catch(async (error) => {
+    if (await warning(student).count()) throw error;
+  });
   await expect(student.getByTestId(`order-${code}`)).toContainText("Awaiting payment");
   await expect(warning(student)).toHaveCount(0);
 

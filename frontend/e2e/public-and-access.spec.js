@@ -80,27 +80,23 @@ test("responses carry security headers and the session cookie is hidden from scr
 });
 
 test("large source images are delivered resized and compressed", async ({ request }) => {
-  test.skip(!existsSync(`${__dirname}/../public/food/chicken-noodles.jpg`), "no menu photographs in this copy");
-  for (const name of ["chicken-noodles", "dahi-puri", "masala-channa"]) {
-    const url = encodeURIComponent(`/food/${name}.jpg`);
+  // Menu photographs are not distributed with every copy of the project.
+  test.skip(!existsSync(`${__dirname}/../public/menu/Chicken noodles.png`), "no menu photographs in this copy");
+  for (const name of ["Chicken noodles", "dahi puri", "Masala channa"]) {
+    const url = encodeURIComponent(`/menu/${name}.png`);
     const response = await request.get(`/_next/image?url=${url}&w=640&q=75`, { headers: { Accept: "image/avif,image/webp,*/*" } });
     expect(response.headers()["content-type"]).toBe("image/avif");
     expect((await response.body()).length, `${name} at 640px`).toBeLessThan(100 * 1024);
   }
 });
 
-test("menu items show their photographs and the credits page lists every one", async ({ page }) => {
+test("menu items show their photographs", async ({ page }) => {
   await page.goto("/menu");
   await page.getByRole("button", { name: /Main Counter/ }).click();
   const dosa = page.getByRole("img", { name: "Plain Dosa" });
   await expect(dosa).toBeVisible();
   await expect.poll(() => dosa.evaluate((img) => img.complete && img.naturalWidth > 100)).toBe(true);
-  // Dishes added by staff during a run have no picture; the seeded ones all do.
-  await expect(page.getByRole("img", { name: /^No photograph of (Plain Dosa|Chicken Biryani|Parotta|Tea|Coffee|Lemon Juice)$/ })).toHaveCount(0);
-
-  await page.getByRole("link", { name: "Photo credits" }).click();
-  await page.waitForURL("**/credits");
-  await expect(page.getByRole("heading", { name: "Photo credits" })).toBeVisible();
-  await expect(page.locator("tbody tr")).toHaveCount(19);
-  await checkPage(page, "photo credits");
+  // Dishes added by staff during a run have no picture, and parotta shows the plain placeholder.
+  await expect(page.getByRole("img", { name: /^No photograph of (Plain Dosa|Chicken Biryani|Tea|Coffee|Lemon Juice)$/ })).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "No photograph of Parotta" })).toBeVisible();
 });
